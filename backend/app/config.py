@@ -1,6 +1,17 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def normalize_database_url(url: str) -> str:
+    """Supabase/Railway paste often uses postgresql://; async engine needs +asyncpg."""
+    url = url.strip().strip('"').strip("'")
+    if url.startswith("postgres://"):
+        return "postgresql+asyncpg://" + url.removeprefix("postgres://")
+    if url.startswith("postgresql://"):
+        return "postgresql+asyncpg://" + url.removeprefix("postgresql://")
+    return url
 
 
 class Settings(BaseSettings):
@@ -11,10 +22,17 @@ class Settings(BaseSettings):
     app_env: str = "development"  # development | production
     api_host: str = "127.0.0.1"
     api_port: int = 8000
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,http://localhost:5174"
 
     # Database — Supabase Postgres in prod/dev-with-keys, local Postgres otherwise
     database_url: str = "postgresql+asyncpg://upvex:upvex@localhost:5432/upvex"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_db_url(cls, v: object) -> object:
+        if isinstance(v, str):
+            return normalize_database_url(v)
+        return v
 
     # Supabase Auth
     supabase_url: str = ""
@@ -69,6 +87,10 @@ class Settings(BaseSettings):
     max_org_topics_team: int = 5
     max_org_topics_business: int = 25
     model_curriculum_builder: str = "anthropic/claude-sonnet-4.5"
+
+    # Knowledge graph runtime: "memory" (default, free, always works) or "age"
+    # (Apache AGE Postgres extension when self-hosting; falls back to memory).
+    graph_engine: str = "memory"
 
     @property
     def cors_origins_list(self) -> list[str]:
