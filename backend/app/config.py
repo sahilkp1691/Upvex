@@ -36,14 +36,66 @@ class Settings(BaseSettings):
     model_quiz_generation: str = "anthropic/claude-sonnet-4.5"
     model_diagnostic_evaluator: str = "openai/gpt-4.1-mini"
 
+    # Invite gate (design partners). Empty = open access.
+    invite_allowlist: str = ""  # comma-separated emails
+    invite_codes: str = ""  # comma-separated codes
+
+    # Platform (Upvex) admins — emails always get is_admin on upsert.
+    platform_admin_emails: str = "sahil.kp1691@gmail.com,sahilpansare1691@gmail.com"
+
+    # Stripe seat billing
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_team: str = ""  # price_… for Team £79/seat/mo (GBP)
+    stripe_price_business: str = ""  # price_… for Business £129/seat/mo (GBP)
+    stripe_success_url: str = "http://localhost:5173/org/billing?checkout=success"
+    stripe_cancel_url: str = "http://localhost:5173/org/billing?checkout=cancel"
+    public_app_url: str = "http://localhost:5173"
+
+    # Soft seat defaults before Stripe checkout
+    default_seat_limit: int = 5
+
+    # Contact form. Inquiries are always stored. Email sends only when both are set.
+    # CONTACT_FROM_EMAIL must be a sender Resend has verified for your domain.
+    resend_api_key: str = ""
+    contact_to_email: str = ""
+    contact_from_email: str = "Upvex <onboarding@resend.dev>"
+
+    # Company course builds (upload → AI skill graph)
+    upload_dir: str = "uploads"
+    max_upload_bytes: int = 25 * 1024 * 1024  # 25 MB per file
+    max_files_per_course: int = 15
+    max_org_topics_trial: int = 3
+    max_org_topics_team: int = 5
+    max_org_topics_business: int = 25
+    model_curriculum_builder: str = "anthropic/claude-sonnet-4.5"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
+    def invite_allowlist_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.invite_allowlist.split(",") if e.strip()}
+
+    @property
+    def invite_codes_set(self) -> set[str]:
+        return {c.strip() for c in self.invite_codes.split(",") if c.strip()}
+
+    @property
+    def platform_admin_emails_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.platform_admin_emails.split(",") if e.strip()}
+
+    @property
+    def invite_gate_enabled(self) -> bool:
+        return bool(self.invite_allowlist_set or self.invite_codes_set)
+
+    @property
     def sync_database_url(self) -> str:
         """Database URL for synchronous contexts (Celery workers)."""
-        return self.database_url.replace("+asyncpg", "+psycopg2")
+        return self.database_url.replace("+asyncpg", "+psycopg2").replace(
+            "+aiosqlite", ""
+        )
 
 
 @lru_cache

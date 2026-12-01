@@ -35,7 +35,7 @@ def main():
 
     # goal (re-runnable: reuses an existing goal if present)
     goal = step("create goal", lambda: client.post(
-        f"{BASE}/goals", json={"topic_id": "topic_apache_spark"}
+        f"{BASE}/goals", json={"topic_id": "topic_supply_chain"}
     ).raise_for_status().json())
     goal_id = goal["id"]
 
@@ -138,12 +138,12 @@ def main():
     assert contracts and contracts[0]["version"] >= 1
     review = client.get(f"{BASE}/admin/content").raise_for_status().json()
     assert review, "content review queue has entries"
-    graph = client.get(f"{BASE}/admin/topics/topic_apache_spark/graph").raise_for_status().json()
+    graph = client.get(f"{BASE}/admin/topics/topic_supply_chain/graph").raise_for_status().json()
     assert graph["nodes"] and graph["edges"]
     assert graph.get("topic_name"), "graph should include topic_name"
 
     # cycle rejection
-    r = client.post(f"{BASE}/admin/topics/topic_apache_spark/edges", json={
+    r = client.post(f"{BASE}/admin/topics/topic_supply_chain/edges", json={
         "from_concept_id": "spark_optimization", "to_concept_id": "spark_big_data_fundamentals",
     })
     assert r.status_code == 422, f"cycle should be rejected, got {r.status_code}"

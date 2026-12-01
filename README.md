@@ -102,6 +102,21 @@ cd backend
 .venv/bin/python tests/e2e_smoke.py             # full-flow smoke test against a running server
 ```
 
+## B2B (organizations & billing)
+
+Upvex sells to engineering / L&D teams:
+
+| Plan | Price | Includes |
+| --- | --- | --- |
+| Team | £79/seat/mo (min 5) | Diagnostics, roadmaps, AI lessons, org leaderboard |
+| Business | £129/seat/mo (min 5) | + manager gap heatmap, company skill graphs, CSV export |
+
+Key surfaces: `/org` (create/join), `/org/team` (manager dashboard), `/org/billing` (Stripe), `/org/topics` + `/org/graph/...` (company graphs).
+
+Production deploy notes: see [DEPLOY.md](DEPLOY.md). Pitch one-pager: [pitch/b2b-one-pager.html](pitch/b2b-one-pager.html).
+
+Invite gate (design partners): set `INVITE_ALLOWLIST` and/or `INVITE_CODES` in `backend/.env`.
+
 ## How the core loop works
 
 1. Onboarding stores a persistent profile (learning style, time, motivation, background, tone).

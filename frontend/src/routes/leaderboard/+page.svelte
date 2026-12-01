@@ -27,7 +27,14 @@
 
 <div class="page narrow">
 	<h1>Weekly leaderboard</h1>
-	<p class="muted">XP earned in the last {board?.window_days ?? 7} days.</p>
+	<p class="muted">
+		XP earned in the last {board?.window_days ?? 7} days
+		{#if board?.scope === 'organization'}
+			— your organization
+		{:else}
+			— global
+		{/if}.
+	</p>
 
 	{#if loading}
 		<p class="faint">Loading...</p>
@@ -110,7 +117,11 @@
 	.list {
 		display: flex;
 		flex-direction: column;
-		border-top: 1px solid var(--border);
+		background: var(--bg-elevated);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		box-shadow: var(--shadow);
+		overflow: hidden;
 	}
 
 	.row {
@@ -118,8 +129,12 @@
 		grid-template-columns: 64px 1fr auto;
 		align-items: center;
 		gap: 14px;
-		padding: 14px 4px;
+		padding: 14px 16px;
 		border-bottom: 1px solid var(--border);
+	}
+
+	.row:last-child {
+		border-bottom: none;
 	}
 
 	.row.me {

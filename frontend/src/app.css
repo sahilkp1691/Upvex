@@ -1,75 +1,80 @@
-/* Upvex global theme — dark default + light via [data-theme="light"] */
+/* Light is the designed surface: warm paper for reading a course.
+   Dark is the same page with the lights down, not a second brand. */
 
-:root {
-	--bg: #070b12;
-	--bg-elevated: #0e1522;
-	--bg-card: #131b2b;
-	--bg-hover: #1a2438;
-	--border: #243049;
-	--border-strong: #334563;
+:root,
+[data-theme='light'] {
+	color-scheme: light;
+	--bg: #f3f0e8;
+	--bg-elevated: #fffcf7;
+	--bg-card: #fffcf7;
+	--bg-hover: #ebe6dc;
+	--border: #e3dcd0;
+	--border-strong: #cfc6b6;
 
-	--text: #eef2fa;
-	--text-dim: #93a0bc;
-	--text-faint: #62708c;
+	--text: #1c1916;
+	--text-dim: #5c564c;
+	--text-faint: #8a8174;
 
-	--accent: #3d8bfd;
-	--accent-bright: #6ba6ff;
-	--accent-soft: rgba(61, 139, 253, 0.14);
-	--accent-fg: #ffffff;
+	--accent: #0c6b60;
+	--accent-bright: #0f7d70;
+	--accent-soft: rgba(12, 107, 96, 0.1);
+	--accent-fg: #fffcf7;
 
-	--up: #2dd4a0;
-	--up-soft: rgba(45, 212, 160, 0.14);
-	--warn: #fbbf24;
-	--warn-soft: rgba(251, 191, 36, 0.12);
-	--danger: #f87171;
-	--danger-soft: rgba(248, 113, 113, 0.12);
-	--gold: #f0c65a;
-	--gold-soft: rgba(240, 198, 90, 0.14);
+	--up: #0c6b60;
+	--up-soft: rgba(12, 107, 96, 0.1);
+	--warn: #9a5410;
+	--warn-soft: rgba(154, 84, 16, 0.1);
+	--danger: #a33b32;
+	--danger-soft: rgba(163, 59, 50, 0.1);
+	--gold: #8a6414;
+	--gold-soft: rgba(138, 100, 20, 0.12);
 
-	--mesh-a: rgba(45, 212, 160, 0.09);
-	--mesh-b: rgba(61, 139, 253, 0.07);
-	--mesh-c: rgba(240, 198, 90, 0.04);
-	--shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-	--pre-bg: #0a101c;
+	--mesh-a: rgba(12, 107, 96, 0.055);
+	--mesh-b: rgba(28, 25, 22, 0.03);
+	--mesh-c: rgba(12, 107, 96, 0.035);
+	--shadow: 0 1px 1px rgba(28, 25, 22, 0.04), 0 12px 28px rgba(28, 25, 22, 0.05);
+	--pre-bg: #efeae2;
 
-	--radius: 12px;
-	--radius-sm: 8px;
-	--font-display: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
-	--font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	--radius: 10px;
+	--radius-sm: 7px;
+	--font-display: 'Sora', 'Segoe UI', sans-serif;
+	--font: 'Source Sans 3', 'Segoe UI', sans-serif;
 	--mono: 'SF Mono', ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+	--nav-h: 60px;
 }
 
-[data-theme='light'] {
-	--bg: #f4f6fb;
-	--bg-elevated: #ffffff;
-	--bg-card: #ffffff;
-	--bg-hover: #e8edf7;
-	--border: #d5dce8;
-	--border-strong: #b8c3d6;
+[data-theme='dark'] {
+	color-scheme: dark;
+	--bg: #141311;
+	--bg-elevated: #1c1b18;
+	--bg-card: #1c1b18;
+	--bg-hover: #262420;
+	--border: #2e2b26;
+	--border-strong: #3d3932;
 
-	--text: #0f172a;
-	--text-dim: #4b5a73;
-	--text-faint: #7a879c;
+	--text: #f4f0e8;
+	--text-dim: #c4bdb0;
+	--text-faint: #8d867a;
 
-	--accent: #2563eb;
-	--accent-bright: #1d4ed8;
-	--accent-soft: rgba(37, 99, 235, 0.1);
-	--accent-fg: #ffffff;
+	--accent: #7dcec0;
+	--accent-bright: #a5e0d6;
+	--accent-soft: rgba(125, 206, 192, 0.14);
+	--accent-fg: #14211e;
 
-	--up: #059669;
-	--up-soft: rgba(5, 150, 105, 0.1);
-	--warn: #d97706;
-	--warn-soft: rgba(217, 119, 6, 0.1);
-	--danger: #dc2626;
-	--danger-soft: rgba(220, 38, 38, 0.1);
-	--gold: #b45309;
-	--gold-soft: rgba(180, 83, 9, 0.1);
+	--up: #7dcec0;
+	--up-soft: rgba(125, 206, 192, 0.14);
+	--warn: #e4b15a;
+	--warn-soft: rgba(228, 177, 90, 0.14);
+	--danger: #f0a097;
+	--danger-soft: rgba(240, 160, 151, 0.14);
+	--gold: #e4c56a;
+	--gold-soft: rgba(228, 197, 106, 0.14);
 
-	--mesh-a: rgba(5, 150, 105, 0.08);
-	--mesh-b: rgba(37, 99, 235, 0.07);
-	--mesh-c: rgba(180, 83, 9, 0.05);
-	--shadow: 0 12px 36px rgba(15, 23, 42, 0.08);
-	--pre-bg: #eef2f8;
+	--mesh-a: rgba(125, 206, 192, 0.05);
+	--mesh-b: rgba(244, 240, 232, 0.03);
+	--mesh-c: rgba(125, 206, 192, 0.03);
+	--shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+	--pre-bg: #100f0d;
 }
 
 * {
@@ -83,8 +88,8 @@ body {
 	background: var(--bg);
 	color: var(--text);
 	font-family: var(--font);
-	font-size: 15px;
-	line-height: 1.55;
+	font-size: 16.5px;
+	line-height: 1.6;
 	-webkit-font-smoothing: antialiased;
 	transition: background 0.2s ease, color 0.2s ease;
 }
@@ -177,15 +182,16 @@ pre code {
 }
 
 .btn-primary {
-	background: linear-gradient(135deg, var(--accent) 0%, #2a9d7a 100%);
+	background: var(--accent);
 	border-color: transparent;
 	color: var(--accent-fg);
-	box-shadow: 0 4px 18px rgba(45, 212, 160, 0.22);
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .btn-primary:hover:not(:disabled) {
-	background: linear-gradient(135deg, var(--accent-bright) 0%, var(--up) 100%);
+	background: var(--accent-bright);
 	border-color: transparent;
+	filter: brightness(1.02);
 }
 
 .btn-sm {
@@ -225,9 +231,26 @@ textarea.input {
 	font-family: inherit;
 }
 
-.input:focus {
+.input:focus,
+select.input:focus,
+textarea.input:focus {
 	outline: none;
 	border-color: var(--accent);
+	box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.eyebrow {
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--accent);
+	margin: 0 0 10px;
+}
+
+.page > h1 {
+	font-size: clamp(1.65rem, 2.4vw, 2.05rem);
+	letter-spacing: -0.035em;
 }
 
 textarea.input {
@@ -293,9 +316,17 @@ textarea.input {
 }
 
 .page {
-	max-width: 1080px;
+	max-width: 1120px;
 	margin: 0 auto;
-	padding: 36px 24px 80px;
+	padding: 32px 28px 88px;
+}
+
+.saas-panel {
+	background: var(--bg-elevated);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+	padding: 22px 24px;
 }
 
 .muted {

@@ -26,7 +26,8 @@ logger = logging.getLogger("upvex.migrations")
 
 
 async def _seed_catalog(session: AsyncSession) -> None:
-    session.add(Category(**seed_data.CATEGORY, is_active=True))
+    for cat in seed_data.CATEGORIES:
+        session.add(Category(**cat, is_active=True))
     for t in seed_data.TOPICS:
         session.add(Topic(**t, is_active=True))
     await session.flush()
@@ -110,6 +111,49 @@ async def _add_user_email_verified(session: AsyncSession) -> None:
         await session.execute(text(f"ALTER TABLE users ADD COLUMN email_verified_at {ts_type}"))
 
 
+async def _add_column_if_missing(
+    session: AsyncSession, table: str, column: str, ddl: str
+) -> None:
+    conn = await session.connection()
+    existing = await conn.run_sync(
+        lambda c: {col["name"] for col in inspect(c).get_columns(table)}
+    )
+    if column not in existing:
+        await session.execute(text(f"ALTER TABLE {table} ADD COLUMN {ddl}"))
+
+
+async def _add_b2b_columns(session: AsyncSession) -> None:
+    """Org/topic/profile columns for existing DBs (create_all covers fresh installs)."""
+    await _add_column_if_missing(
+        session, "topics", "organization_id", "organization_id VARCHAR(32)"
+    )
+    await _add_column_if_missing(
+        session, "topics", "cloned_from_topic_id", "cloned_from_topic_id VARCHAR(32)"
+    )
+    await _add_column_if_missing(
+        session, "user_goals", "organization_id", "organization_id VARCHAR(32)"
+    )
+    await _add_column_if_missing(
+        session, "user_profiles", "role_title", "role_title VARCHAR(120)"
+    )
+    await _add_column_if_missing(
+        session, "user_profiles", "industry", "industry VARCHAR(120)"
+    )
+    await _add_column_if_missing(
+        session, "user_profiles", "daily_tools", "daily_tools VARCHAR(255)"
+    )
+    await _add_column_if_missing(
+        session, "user_profiles", "years_experience", "years_experience VARCHAR(20)"
+    )
+
+
+async def _add_course_curation(session: AsyncSession) -> None:
+    """Guided course interview. create_all covers fresh databases."""
+    conn = await session.connection()
+    kind = "JSONB" if conn.dialect.name == "postgresql" else "TEXT"
+    await _add_column_if_missing(session, "course_builds", "curation", f"curation {kind}")
+
+
 MIGRATION_STEPS = [
     ("0001_seed_catalog", _seed_catalog),
     ("0002_seed_diagnostic_questions", _seed_questions),
@@ -118,6 +162,8 @@ MIGRATION_STEPS = [
     ("0005_add_user_email_verified", _add_user_email_verified),
     ("0006_seed_badges_v2", _seed_badges_v2),
     ("0007_seed_generation_contract_v2", _seed_contract_v2),
+    ("0008_add_b2b_columns", _add_b2b_columns),
+    ("0009_add_course_curation", _add_course_curation),
 ]
 
 

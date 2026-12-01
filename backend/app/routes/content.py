@@ -15,12 +15,14 @@ from ..models import (
     GeneratedContent,
     GenerationContract,
     LessonCompletion,
+    Organization,
     User,
     UserGoal,
     UserProfile,
     utcnow,
 )
 from ..config import settings
+from ..services import orgs as org_service
 from ..services import xp as xp_service
 from ..services.scoring import keyword_overlap_score
 from ..services.signature import compute_signature
@@ -168,6 +170,16 @@ async def get_content(
             completion_count=completion_count,
             last_visited_at=last_visited_at,
         )
+
+    # Soft-lock: past_due orgs can view cached lessons but not enqueue new generation
+    if goal.organization_id:
+        org = await db.get(Organization, goal.organization_id)
+        org_service.assert_generation_allowed(org)
+    else:
+        mem = await org_service.primary_membership(db, user.id)
+        if mem:
+            org = await db.get(Organization, mem.organization_id)
+            org_service.assert_generation_allowed(org)
 
     # MISS (or previous failure): create a pending row and enqueue generation
     content = GeneratedContent(

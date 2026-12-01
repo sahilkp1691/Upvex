@@ -17,6 +17,12 @@ frontend/.env
 # Local databases / artifacts
 *.db
 *.sqlite
+uploads/
+backend/uploads/
+
+# Env locals
+frontend/.env.local
+frontend/.env.*.local
 
 # OS / editor
 .DS_Store

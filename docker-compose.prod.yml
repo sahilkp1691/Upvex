@@ -1,0 +1,61 @@
+# Production-style stack: API + Celery worker/beat + Redis.
+# Postgres/Auth: point DATABASE_URL and Supabase vars at managed services.
+# Frontend: build separately (Vercel / Node adapter) and set CORS_ORIGINS.
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  api:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - backend/.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      CELERY_TASK_ALWAYS_EAGER: "false"
+      DEV_AUTH_BYPASS: "false"
+      APP_ENV: production
+    depends_on:
+      - redis
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: celery -A app.tasks.celery_app worker --loglevel=info
+    env_file:
+      - backend/.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      CELERY_TASK_ALWAYS_EAGER: "false"
+      DEV_AUTH_BYPASS: "false"
+      APP_ENV: production
+    depends_on:
+      - redis
+
+  beat:
+    build: .
+    restart: unless-stopped
+    command: celery -A app.tasks.celery_app beat --loglevel=info
+    env_file:
+      - backend/.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      CELERY_TASK_ALWAYS_EAGER: "false"
+      DEV_AUTH_BYPASS: "false"
+      APP_ENV: production
+    depends_on:
+      - redis
+
+volumes:
+  redis_data:

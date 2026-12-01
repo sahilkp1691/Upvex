@@ -156,8 +156,8 @@
 	{:else if phase === 'generating'}
 		<div class="generating">
 			<div class="pulse-arrow">
-				<svg width="58" height="58" viewBox="0 0 24 24" fill="none">
-					<path d="M12 3 L20 19 L12 14.5 L4 19 Z" fill="var(--accent)" />
+				<svg width="58" height="58" viewBox="0 0 32 32" fill="none">
+					<path fill="var(--accent)" d="M5.2 22.6 16 7.2 26.8 22.6 16 17.4Z" />
 				</svg>
 			</div>
 			<h2>{loadingMessages[loadingMsgIndex]}</h2>
@@ -380,8 +380,19 @@
 		margin: 0 0 12px;
 	}
 
+	.lesson,
+	.quiz,
+	.done {
+		background: var(--bg-elevated);
+		border: 1px solid var(--border);
+		border-radius: calc(var(--radius) + 2px);
+		padding: 32px 36px 28px;
+		box-shadow: var(--shadow);
+	}
+
 	.intro {
-		font-size: 17px;
+		font-size: 18px;
+		line-height: 1.55;
 		color: var(--text-dim);
 	}
 
@@ -390,7 +401,8 @@
 	}
 
 	.md-body {
-		font-size: 15.5px;
+		font-size: 17.5px;
+		line-height: 1.65;
 		color: var(--text);
 	}
 

@@ -118,8 +118,8 @@
 	{:else if phase === 'evaluating'}
 		<div class="evaluating">
 			<div class="pulse-arrow">
-				<svg width="54" height="54" viewBox="0 0 24 24" fill="none">
-					<path d="M12 3 L20 19 L12 14.5 L4 19 Z" fill="var(--accent)" />
+				<svg width="54" height="54" viewBox="0 0 32 32" fill="none">
+					<path fill="var(--accent)" d="M5.2 22.6 16 7.2 26.8 22.6 16 17.4Z" />
 				</svg>
 			</div>
 			<h2>Mapping your knowledge...</h2>

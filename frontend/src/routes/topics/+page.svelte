@@ -54,9 +54,10 @@
 <div class="page">
 	<header class="hub-head">
 		<div>
+			<p class="eyebrow">Learn</p>
 			<h1>Pick your next climb</h1>
 			<p class="muted lead">
-				Choose a topic and take a short diagnostic — Upvex maps what you already know before
+				Choose a topic and take a short diagnostic. Upvex maps what you already know before
 				building your roadmap.
 			</p>
 		</div>
@@ -85,6 +86,9 @@
 							<div class="topic-head">
 								<h3>{topic.name}</h3>
 								<span class="tag tag-dim">{topic.concept_count} concepts</span>
+								{#if topic.is_company_topic}
+									<span class="tag tag-up">Company</span>
+								{/if}
 							</div>
 							<p class="muted desc">{topic.description}</p>
 							{#if goal && goal.status === 'active'}
@@ -193,8 +197,15 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		padding: 20px 0;
-		border-top: 1px solid var(--border);
+		padding: 20px 20px 18px;
+		background: var(--bg-elevated);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		box-shadow: var(--shadow);
+	}
+
+	.topic-card:hover {
+		border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
 	}
 
 	.topic-head {

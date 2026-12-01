@@ -64,18 +64,61 @@
 				{ value: 'professional', label: 'Professional', hint: 'Crisp and workplace-neutral' },
 				{ value: 'neutral', label: 'Neutral', hint: 'Friendly but plain' }
 			]
+		},
+		{
+			key: 'role_title',
+			title: 'What is your role?',
+			sub: 'Helps lessons use examples that match your day job.',
+			type: 'text',
+			placeholder: 'e.g. Data Analyst, DE, Eng Manager'
+		},
+		{
+			key: 'industry',
+			title: 'Industry or domain?',
+			sub: 'Optional context for examples.',
+			type: 'text',
+			placeholder: 'e.g. Fintech, Healthcare, SaaS'
+		},
+		{
+			key: 'daily_tools',
+			title: 'Tools you use most?',
+			sub: 'Comma-separated is fine.',
+			type: 'text',
+			placeholder: 'e.g. Spark, SQL, dbt, Airflow'
+		},
+		{
+			key: 'years_experience',
+			title: 'Years in tech / data?',
+			sub: 'Rough range is enough.',
+			options: [
+				{ value: '0-1', label: '0–1 years', hint: 'Just getting started' },
+				{ value: '1-3', label: '1–3 years', hint: 'Building foundations' },
+				{ value: '3-5', label: '3–5 years', hint: 'Solid mid-level' },
+				{ value: '5+', label: '5+ years', hint: 'Experienced practitioner' }
+			]
 		}
 	];
 
 	let stepIndex = $state(0);
-	let answers = $state({ display_name: '' });
+	let answers = $state({
+		display_name: '',
+		role_title: '',
+		industry: '',
+		daily_tools: '',
+		years_experience: ''
+	});
 	let busy = $state(false);
 	let error = $state('');
 
 	let step = $derived(steps[stepIndex]);
-	let canNext = $derived(
-		step.type === 'text' ? answers.display_name?.trim().length > 0 : !!answers[step.key]
-	);
+	let canNext = $derived.by(() => {
+		if (step.type === 'text') {
+			if (step.key === 'display_name') return answers.display_name?.trim().length > 0;
+			// Optional free-text profile fields
+			return true;
+		}
+		return !!answers[step.key];
+	});
 
 	$effect(() => {
 		if ($userLoaded && !$currentUser) goto('/auth');
@@ -96,6 +139,10 @@
 				motivation: answers.motivation,
 				tech_background: answers.tech_background,
 				tone_preference: answers.tone_preference,
+				role_title: answers.role_title?.trim() || null,
+				industry: answers.industry?.trim() || null,
+				daily_tools: answers.daily_tools?.trim() || null,
+				years_experience: answers.years_experience || null,
 				display_name: answers.display_name?.trim() || null,
 				raw_answers: answers
 			});
@@ -130,8 +177,8 @@
 		{#if step.type === 'text'}
 			<input
 				class="input name-input"
-				placeholder="Your name"
-				bind:value={answers.display_name}
+				placeholder={step.placeholder || 'Your name'}
+				bind:value={answers[step.key]}
 				onkeydown={(e) => e.key === 'Enter' && canNext && stepIndex++}
 			/>
 		{:else}

@@ -4,7 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import Badge, Streak, User, UserBadge, XPLedger
+from ..models import Badge, OrgMembership, Streak, User, UserBadge, XPLedger
+from ..services import orgs as org_service
 from ..services import xp as xp_service
 
 router = APIRouter()
@@ -53,8 +54,25 @@ async def summary(user: User = Depends(get_current_user), db: AsyncSession = Dep
 
 @router.get("/gamification/leaderboard")
 async def get_leaderboard(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    rows = await xp_service.leaderboard(db, days=7, limit=20)
-    me_rank, my_xp = await xp_service.user_weekly_rank(db, user.id, days=7)
+    mem = await org_service.primary_membership(db, user.id)
+    scope = "global"
+    user_ids = None
+    if mem:
+        scope = "organization"
+        user_ids = list(
+            (
+                await db.execute(
+                    select(OrgMembership.user_id).where(
+                        OrgMembership.organization_id == mem.organization_id,
+                        OrgMembership.status == "active",
+                    )
+                )
+            ).scalars().all()
+        )
+    rows = await xp_service.leaderboard(db, days=7, limit=20, user_ids=user_ids)
+    me_rank, my_xp = await xp_service.user_weekly_rank(
+        db, user.id, days=7, user_ids=user_ids
+    )
     me = None
     if me_rank is not None:
         me = {
@@ -65,6 +83,7 @@ async def get_leaderboard(user: User = Depends(get_current_user), db: AsyncSessi
         }
     return {
         "window_days": 7,
+        "scope": scope,
         "entries": rows,
         "my_rank": me_rank,
         "my_xp": my_xp,

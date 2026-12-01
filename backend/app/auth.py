@@ -6,6 +6,9 @@ Two verification paths:
 
 DEV_AUTH_BYPASS=true lets local development run without a Supabase project:
 requests without a Bearer token act as a fixed local dev user (an admin).
+
+Invite gate: when INVITE_ALLOWLIST / INVITE_CODES is set, the user email must be
+allowlisted or the request must include a valid X-Invite-Code header.
 """
 
 import jwt
@@ -25,6 +28,25 @@ DEV_USER = {
     "email": "dev@upvex.local",
     "display_name": "Dev User",
 }
+
+
+def _invite_allowed(email: str, invite_code: str | None) -> bool:
+    if not settings.invite_gate_enabled:
+        return True
+    if email and email.lower() in settings.invite_allowlist_set:
+        return True
+    if invite_code and invite_code.strip() in settings.invite_codes_set:
+        return True
+    return False
+
+
+def assert_invite_access(email: str, request: Request) -> None:
+    code = request.headers.get("X-Invite-Code") or request.query_params.get("invite_code")
+    if not _invite_allowed(email, code):
+        raise HTTPException(
+            status_code=403,
+            detail="Invite required. Use an allowlisted email or a valid invite code.",
+        )
 
 
 def _get_jwks_client() -> PyJWKClient:
@@ -72,6 +94,8 @@ async def _upsert_user(
     is_admin: bool = False,
     email_verified: bool = False,
 ) -> User:
+    platform_admin = email.lower() in settings.platform_admin_emails_set
+    want_admin = is_admin or platform_admin
     user = (
         await db.execute(select(User).where(User.auth_provider_id == auth_id))
     ).scalar_one_or_none()
@@ -84,6 +108,8 @@ async def _upsert_user(
             user.auth_provider_id = auth_id
             if display_name:
                 user.display_name = display_name
+            if want_admin and not user.is_admin:
+                user.is_admin = True
             _apply_email_verified(user, email_verified)
             await db.commit()
             await db.refresh(user)
@@ -92,15 +118,21 @@ async def _upsert_user(
             auth_provider_id=auth_id,
             email=email,
             display_name=display_name or email.split("@")[0],
-            is_admin=is_admin,
+            is_admin=want_admin,
         )
         _apply_email_verified(user, email_verified)
         db.add(user)
         await db.commit()
         await db.refresh(user)
         return user
+    changed = False
+    if want_admin and not user.is_admin:
+        user.is_admin = True
+        changed = True
     if user.email_verified != email_verified:
         _apply_email_verified(user, email_verified)
+        changed = True
+    if changed:
         await db.commit()
         await db.refresh(user)
     return user
@@ -112,7 +144,7 @@ async def get_current_user(request: Request, db: AsyncSession = Depends(get_db))
 
     if not token:
         if settings.dev_auth_bypass:
-            return await _upsert_user(
+            user = await _upsert_user(
                 db,
                 DEV_USER["auth_provider_id"],
                 DEV_USER["email"],
@@ -120,6 +152,8 @@ async def get_current_user(request: Request, db: AsyncSession = Depends(get_db))
                 is_admin=True,
                 email_verified=True,
             )
+            assert_invite_access(user.email, request)
+            return user
         raise HTTPException(status_code=401, detail="Missing bearer token")
 
     claims = _decode_token(token)
@@ -132,6 +166,7 @@ async def get_current_user(request: Request, db: AsyncSession = Depends(get_db))
     email_verified = bool(meta.get("email_verified") or claims.get("email_confirmed_at"))
     if not auth_id:
         raise HTTPException(status_code=401, detail="Token missing subject")
+    assert_invite_access(email, request)
     return await _upsert_user(db, auth_id, email, display_name, email_verified=email_verified)
 
 

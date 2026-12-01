@@ -57,9 +57,65 @@ class UserProfile(Base):
     motivation: Mapped[str] = mapped_column(String(40))  # career_switch | upskilling | curiosity | interview_prep
     tech_background: Mapped[str] = mapped_column(String(40))  # none | some_scripting | professional_dev | data_adjacent
     tone_preference: Mapped[str] = mapped_column(String(20))  # playful | professional | neutral
+    role_title: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    industry: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    daily_tools: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    years_experience: Mapped[str | None] = mapped_column(String(20), nullable=True)
     raw_onboarding_answers: Mapped[dict] = mapped_column(JSON, default=dict)
 
     user: Mapped[User] = relationship(back_populates="profile")
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(200))
+    slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    plan_tier: Mapped[str] = mapped_column(String(20), default="trial")  # trial | team | business
+    seat_limit: Mapped[int] = mapped_column(Integer, default=5)
+    subscription_status: Mapped[str] = mapped_column(String(30), default="trialing")
+    # trialing | active | past_due | canceled | incomplete
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    memberships: Mapped[list["OrgMembership"]] = relationship(back_populates="organization")
+
+
+class OrgMembership(Base):
+    __tablename__ = "org_memberships"
+    __table_args__ = (
+        UniqueConstraint("user_id", "organization_id", name="uq_org_membership"),
+        Index("ix_org_memberships_org_status", "organization_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    role: Mapped[str] = mapped_column(String(20), default="learner")  # owner | manager | learner
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active | invited | removed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    organization: Mapped[Organization] = relationship(back_populates="memberships")
+    user: Mapped[User] = relationship()
+
+
+class OrgInvite(Base):
+    __tablename__ = "org_invites"
+    __table_args__ = (
+        Index("ix_org_invites_org_email", "organization_id", "email"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    role: Mapped[str] = mapped_column(String(20), default="learner")  # manager | learner
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True, default=new_id)
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | accepted | revoked
+    invited_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Category(Base):
@@ -82,6 +138,13 @@ class Topic(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by_admin_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    # null = platform template; set = company skill graph owned by that org
+    organization_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organizations.id"), nullable=True, index=True
+    )
+    cloned_from_topic_id: Mapped[str | None] = mapped_column(
+        ForeignKey("topics.id"), nullable=True
+    )
 
     category: Mapped[Category] = relationship(back_populates="topics")
     concept_nodes: Mapped[list["ConceptNode"]] = relationship(back_populates="topic")
@@ -124,6 +187,9 @@ class UserGoal(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     topic_id: Mapped[str] = mapped_column(ForeignKey("topics.id"), index=True)
+    organization_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organizations.id"), nullable=True, index=True
+    )
     status: Mapped[str] = mapped_column(String(30), default="diagnostic_pending")
     # diagnostic_pending | active | completed | paused
     level_score: Mapped[float | None] = mapped_column(Float, nullable=True)  # 0-100
@@ -266,6 +332,59 @@ class UserBadge(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     badge_id: Mapped[str] = mapped_column(ForeignKey("badges.id"))
     earned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CourseBuild(Base):
+    """Org-initiated course: uploaded materials → AI-generated skill graph topic."""
+
+    __tablename__ = "course_builds"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    category_id: Mapped[str | None] = mapped_column(ForeignKey("categories.id"), nullable=True)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(30), default="pending")
+    # curating | pending | extracting | generating | ready | failed
+    # Guided courses keep the interview here until the manager builds the graph.
+    curation: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    topic_id: Mapped[str | None] = mapped_column(ForeignKey("topics.id"), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    builder_output: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class CourseMaterial(Base):
+    __tablename__ = "course_materials"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    course_build_id: Mapped[str] = mapped_column(ForeignKey("course_builds.id"), index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(120), default="")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    storage_path: Mapped[str] = mapped_column(String(500))
+    extracted_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extract_status: Mapped[str] = mapped_column(String(20), default="pending")
+    # pending | ready | failed | skipped
+    extract_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ContactInquiry(Base):
+    """Public contact-form submission. Email delivery is best-effort."""
+
+    __tablename__ = "contact_inquiries"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    company: Mapped[str] = mapped_column(String(200))
+    team_size: Mapped[str] = mapped_column(String(40), default="")
+    message: Mapped[str] = mapped_column(Text)
+    emailed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class SchemaMigration(Base):

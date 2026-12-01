@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import ConceptNode, Topic, User, UserGoal
+from ..models import ConceptNode, Organization, Topic, User, UserGoal
+from ..services import orgs as org_service
 
 router = APIRouter()
 
@@ -60,6 +61,15 @@ async def create_goal(
     topic = await db.get(Topic, payload.topic_id)
     if topic is None or not topic.is_active:
         raise HTTPException(404, "Topic not found")
+    mem = await org_service.primary_membership(db, user.id)
+    if topic.organization_id:
+        if mem is None or mem.organization_id != topic.organization_id:
+            raise HTTPException(403, "This topic belongs to another organization")
+        org = await db.get(Organization, topic.organization_id)
+        org_service.assert_generation_allowed(org)
+    elif mem:
+        org = await db.get(Organization, mem.organization_id)
+        org_service.assert_generation_allowed(org)
     existing = (
         await db.execute(
             select(UserGoal).where(UserGoal.user_id == user.id, UserGoal.topic_id == payload.topic_id)
@@ -67,7 +77,12 @@ async def create_goal(
     ).scalar_one_or_none()
     if existing:
         return _goal_dict(existing, topic.name)
-    goal = UserGoal(user_id=user.id, topic_id=payload.topic_id, status="diagnostic_pending")
+    goal = UserGoal(
+        user_id=user.id,
+        topic_id=payload.topic_id,
+        organization_id=topic.organization_id or (mem.organization_id if mem else None),
+        status="diagnostic_pending",
+    )
     db.add(goal)
     await db.commit()
     await db.refresh(goal)

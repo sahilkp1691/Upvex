@@ -1,9 +1,16 @@
 <script>
 	import { goto } from '$app/navigation';
-	import { supabase, authEnabled, getAuthRedirectUrl } from '$lib/supabase.js';
-	import { get } from '$lib/api.js';
+	import { supabase, authEnabled, allowDevUser, getAuthRedirectUrl } from '$lib/supabase.js';
+	import {
+		get,
+		post,
+		getStoredInviteCode,
+		setStoredInviteCode,
+		setDevAdminSession
+	} from '$lib/api.js';
 	import { formatAuthError } from '$lib/authErrors.js';
-	import { currentUser, userLoaded } from '$lib/stores.js';
+	import { currentUser, userLoaded, gamification } from '$lib/stores.js';
+	import { postLoginPath } from '$lib/workspace.js';
 	import Logo from '$lib/Logo.svelte';
 	import ThemeToggle from '$lib/ThemeToggle.svelte';
 
@@ -11,21 +18,63 @@
 	let email = $state('');
 	let password = $state('');
 	let code = $state('');
+	let inviteCode = $state(getStoredInviteCode());
+	let gateEnabled = $state(false);
 	let error = $state('');
 	let notice = $state('');
 	let busy = $state(false);
 	let pendingVerification = $state(false);
 
 	$effect(() => {
+		get('/invite/status')
+			.then((s) => {
+				gateEnabled = !!s.gate_enabled;
+			})
+			.catch(() => {});
+	});
+
+	$effect(() => {
 		if ($userLoaded && $currentUser) {
-			goto($currentUser.onboarded ? '/topics' : '/onboarding');
+			goto(postLoginPath($currentUser));
 		}
 	});
 
 	async function afterAuth() {
+		if (inviteCode.trim()) {
+			setStoredInviteCode(inviteCode.trim());
+			try {
+				const v = await post('/invite/validate', {
+					code: inviteCode.trim(),
+					email: email || undefined
+				});
+				if (gateEnabled && !v.ok) {
+					throw new Error('Invalid invite code');
+				}
+			} catch (err) {
+				if (gateEnabled) throw err;
+			}
+		}
 		const me = await get('/me');
 		currentUser.set(me);
-		goto(me.onboarded ? '/topics' : '/onboarding');
+		goto(postLoginPath(me));
+	}
+
+	async function continueAsDevAdmin() {
+		error = '';
+		busy = true;
+		try {
+			// Drop any Supabase session so requests hit DEV_AUTH_BYPASS (platform admin).
+			if (authEnabled && supabase) await supabase.auth.signOut();
+			currentUser.set(null);
+			gamification.set(null);
+			setDevAdminSession(true);
+			await afterAuth();
+		} catch (err) {
+			setDevAdminSession(false);
+			error = err.message || 'Dev admin login failed';
+		} finally {
+			busy = false;
+		}
 	}
 
 	function authOptions() {
@@ -203,12 +252,37 @@
 					minlength="6"
 					required
 				/>
+				{#if gateEnabled}
+					<label class="label" for="invite">Invite code</label>
+					<input
+						id="invite"
+						class="input"
+						type="text"
+						bind:value={inviteCode}
+						placeholder="Design-partner code"
+						required
+					/>
+					<p class="muted" style="font-size: 13px; margin: 0 0 12px">
+						This environment is invite-only. Use the code from your design-partner invite.
+					</p>
+				{/if}
 				<button class="btn btn-primary full" type="submit" disabled={busy}>
 					{mode === 'signin' ? 'Sign in' : 'Create account'}
 				</button>
 			</form>
 			{#if error}<p class="error">{error}</p>{/if}
 			{#if notice}<p class="notice">{notice}</p>{/if}
+			{#if allowDevUser}
+				<div class="dev-admin">
+					<p class="muted dev-note">
+						Local platform admin (requires backend <code>DEV_AUTH_BYPASS=true</code>). Opens the
+						workspace chooser.
+					</p>
+					<button class="btn full" type="button" onclick={continueAsDevAdmin} disabled={busy}>
+						Continue as Dev Admin
+					</button>
+				</div>
+			{/if}
 		{/if}
 	</div>
 </div>
@@ -288,6 +362,16 @@
 	.dev-note {
 		text-align: center;
 		font-size: 14px;
+	}
+
+	.dev-admin {
+		margin-top: 24px;
+		padding-top: 18px;
+		border-top: 1px solid var(--border);
+	}
+
+	.dev-admin .btn {
+		margin-top: 8px;
 	}
 
 	.error {

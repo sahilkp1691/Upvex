@@ -1,7 +1,12 @@
 <script>
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { currentUser, userLoaded } from '$lib/stores.js';
+	import { currentUser, userLoaded, gamification } from '$lib/stores.js';
+	import { learningAppPath } from '$lib/workspace.js';
+	import { setDevAdminSession } from '$lib/api.js';
+	import { supabase, authEnabled } from '$lib/supabase.js';
+	import Logo from '$lib/Logo.svelte';
+	import ThemeToggle from '$lib/ThemeToggle.svelte';
 
 	let { children } = $props();
 
@@ -10,57 +15,111 @@
 	});
 
 	const links = [
-		{ href: '/admin', label: 'Analytics', exact: true },
-		{ href: '/admin/topics', label: 'Topics & Graphs' },
-		{ href: '/admin/contracts', label: 'Generation Contract' },
-		{ href: '/admin/content', label: 'Content Review' }
+		{ href: '/admin/orgs', label: 'Tenants' },
+		{ href: '/admin/catalog', label: 'Platform catalog' },
+		{ href: '/admin/inquiries', label: 'Inquiries' }
 	];
 
 	function isActive(link) {
-		return link.exact ? page.url.pathname === link.href : page.url.pathname.startsWith(link.href);
+		if (link.href === '/admin/orgs') {
+			return page.url.pathname === '/admin' || page.url.pathname.startsWith('/admin/orgs');
+		}
+		return page.url.pathname.startsWith(link.href);
+	}
+
+	async function signOut() {
+		setDevAdminSession(false);
+		if (authEnabled) await supabase.auth.signOut();
+		currentUser.set(null);
+		gamification.set(null);
+		goto('/');
 	}
 </script>
 
-<div class="page admin-wide">
-	<div class="admin-head">
-		<h1>Admin</h1>
-		<nav>
-			{#each links as l (l.href)}
-				<a href={l.href} class:active={isActive(l)}>{l.label}</a>
-			{/each}
-		</nav>
+{#if $userLoaded && $currentUser?.is_admin}
+	<div class="console">
+		<header class="console-bar">
+			<a href="/admin/orgs" class="brand">
+				<Logo size={22} />
+				<span class="badge">Console</span>
+			</a>
+			<nav>
+				{#each links as l (l.href)}
+					<a href={l.href} class:active={isActive(l)}>{l.label}</a>
+				{/each}
+			</nav>
+			<div class="user-area">
+				<a class="btn btn-sm" href={learningAppPath($currentUser)}>Learning app</a>
+				<a class="btn btn-sm btn-ghost" href="/gateway">Switch</a>
+				<ThemeToggle />
+				<span class="muted name">{$currentUser.display_name || $currentUser.email}</span>
+				<button class="btn btn-sm btn-ghost" onclick={signOut}>Sign out</button>
+			</div>
+		</header>
+		<main class="console-main">
+			{@render children()}
+		</main>
 	</div>
-	{@render children()}
-</div>
+{/if}
 
 <style>
-	.admin-wide {
-		max-width: 1180px;
+	.console {
+		min-height: 100vh;
+		display: flex;
+		flex-direction: column;
+		background: var(--bg);
 	}
 
-	.admin-head {
+	.console-bar {
 		display: flex;
 		align-items: center;
-		gap: 30px;
-		margin-bottom: 26px;
-		flex-wrap: wrap;
+		gap: 18px;
+		padding: 0 22px;
+		height: var(--nav-h);
+		border-bottom: 1px solid var(--border);
+		background: var(--bg-elevated);
+		position: sticky;
+		top: 0;
+		z-index: 50;
 	}
 
-	.admin-head h1 {
-		margin: 0;
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		text-decoration: none;
+		flex-shrink: 0;
+	}
+
+	.brand:hover {
+		text-decoration: none;
+	}
+
+	.badge {
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--accent);
+		background: var(--accent-soft);
+		padding: 4px 8px;
+		border-radius: 999px;
 	}
 
 	nav {
 		display: flex;
-		gap: 4px;
+		gap: 2px;
+		flex: 1;
+		overflow-x: auto;
 	}
 
 	nav a {
-		padding: 7px 14px;
+		padding: 7px 12px;
 		border-radius: var(--radius-sm);
 		color: var(--text-dim);
-		font-weight: 550;
-		font-size: 14px;
+		font-weight: 600;
+		font-size: 13.5px;
+		white-space: nowrap;
 	}
 
 	nav a:hover {
@@ -72,5 +131,40 @@
 	nav a.active {
 		background: var(--accent-soft);
 		color: var(--accent-bright);
+	}
+
+	.user-area {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-shrink: 0;
+	}
+
+	.name {
+		font-size: 13.5px;
+		font-weight: 600;
+		max-width: 120px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.console-main {
+		flex: 1;
+		padding: 28px 28px 48px;
+		max-width: 1180px;
+		width: 100%;
+		margin: 0 auto;
+	}
+
+	@media (max-width: 980px) {
+		.name {
+			display: none;
+		}
+
+		nav a {
+			padding: 7px 9px;
+			font-size: 12.5px;
+		}
 	}
 </style>

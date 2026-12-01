@@ -16,14 +16,14 @@ export const gamification = writable(null);
 const THEME_KEY = 'upvex-theme';
 
 function initialTheme() {
-	if (!browser) return 'dark';
+	if (!browser) return 'light';
 	try {
 		const stored = localStorage.getItem(THEME_KEY);
 		if (stored === 'light' || stored === 'dark') return stored;
 	} catch {
 		/* ignore */
 	}
-	return 'dark';
+	return 'light';
 }
 
 function applyTheme(value) {

@@ -2,7 +2,7 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { get } from '$lib/api.js';
+	import { get, isDevAdminSession, setDevAdminSession } from '$lib/api.js';
 	import { supabase, authEnabled } from '$lib/supabase.js';
 	import { currentUser, userLoaded, gamification, refreshGamification } from '$lib/stores.js';
 	import Logo from '$lib/Logo.svelte';
@@ -10,15 +10,20 @@
 	import Toasts from '$lib/Toasts.svelte';
 
 	let { children } = $props();
+	let path = $derived(page.url.pathname);
 
 	async function loadUser() {
 		try {
 			if (authEnabled) {
 				const { data } = await supabase.auth.getSession();
 				if (!data?.session) {
-					currentUser.set(null);
-					gamification.set(null);
-					return;
+					if (!isDevAdminSession()) {
+						currentUser.set(null);
+						gamification.set(null);
+						return;
+					}
+				} else {
+					setDevAdminSession(false);
 				}
 			}
 			currentUser.set(await get('/me'));
@@ -38,6 +43,7 @@
 	});
 
 	async function signOut() {
+		setDevAdminSession(false);
 		if (authEnabled) await supabase.auth.signOut();
 		currentUser.set(null);
 		gamification.set(null);
@@ -47,10 +53,18 @@
 	const navLinks = [
 		{ href: '/topics', label: 'Learn' },
 		{ href: '/leaderboard', label: 'Leaderboard' },
-		{ href: '/profile', label: 'Profile' }
+		{ href: '/profile', label: 'Profile' },
+		{ href: '/org', label: 'Team' },
+		{ href: '/preview', label: 'Sample' }
 	];
 
-	let onLanding = $derived(page.url.pathname === '/');
+	let ownsChrome = $derived(
+		['/', '/contact', '/auth', '/onboarding', '/gateway'].includes(path) ||
+			path === '/org/gateway' ||
+			path.startsWith('/marketing') ||
+			path.startsWith('/admin')
+	);
+	let atmospheric = $derived(path === '/' || path === '/contact');
 
 	let levelPct = $derived(
 		$gamification && $gamification.xp_to_next_level != null
@@ -64,47 +78,55 @@
 				)
 			: 0
 	);
+
+	let isManager = $derived(
+		$currentUser?.membership?.role === 'owner' || $currentUser?.membership?.role === 'manager'
+	);
 </script>
 
-<div class="shell mesh-bg">
-	{#if !onLanding}
-		<header>
-			<a href={$currentUser ? '/topics' : '/'} class="brand"><Logo size={24} /></a>
+<div class="shell" class:mesh-bg={atmospheric}>
+	{#if !ownsChrome}
+		<header class="app-header">
+			<a href={$currentUser ? '/topics' : '/'} class="brand"><Logo size={22} /></a>
 			{#if $currentUser}
 				<nav>
 					{#each navLinks as l (l.href)}
-						<a href={l.href} class:active={page.url.pathname.startsWith(l.href)}>{l.label}</a>
+						<a href={l.href} class:active={path.startsWith(l.href)}>{l.label}</a>
 					{/each}
-					{#if $currentUser.is_admin}
-						<a href="/admin" class:active={page.url.pathname.startsWith('/admin')}>Admin</a>
-					{/if}
 				</nav>
 				<div class="user-area">
 					{#if $gamification}
-						<a href="/profile" class="hud" title="Your progress">
-							<span class="hud-chip streak" class:active={$gamification.streak.current > 0}>
-								<span class="flame" aria-hidden="true">&#9670;</span>
-								{$gamification.streak.current}
-								<span class="hud-label">streak</span>
+						<a
+							href="/profile"
+							class="meter"
+							title="{$gamification.streak.current} day streak, {$gamification.total_xp.toLocaleString()} XP, level {$gamification.level}"
+						>
+							<span class="meter-streak" class:hot={$gamification.streak.current > 0}>
+								{$gamification.streak.current}d
 							</span>
-							<span class="hud-chip xp">
-								{$gamification.total_xp.toLocaleString()}
-								<span class="hud-label">XP</span>
-							</span>
-							<span class="hud-chip level">
-								<span class="lvl">Lv {$gamification.level}</span>
-								<span class="progress-bar thin level-bar">
-									<span style="width: {levelPct}%"></span>
-								</span>
+							<span class="meter-xp">{$gamification.total_xp.toLocaleString()} XP</span>
+							<span class="meter-lvl">Lv {$gamification.level}</span>
+							<span class="progress-bar thin level-bar" aria-hidden="true">
+								<span style="width: {levelPct}%"></span>
 							</span>
 						</a>
 					{/if}
+					{#if isManager}
+						<a class="btn btn-sm btn-primary" href="/org/courses/new">New course</a>
+						{#if !$currentUser.is_admin}
+							<a class="btn btn-sm" href="/org">Team admin</a>
+						{/if}
+					{/if}
+					{#if $currentUser.is_admin}
+						<a class="btn btn-sm" href="/admin/orgs">Console</a>
+					{/if}
 					<ThemeToggle />
 					<span class="muted name">{$currentUser.display_name || $currentUser.email}</span>
-					<button class="btn btn-sm" onclick={signOut}>Sign out</button>
+					<button class="btn btn-sm btn-ghost" onclick={signOut}>Sign out</button>
 				</div>
 			{:else}
 				<div class="user-area">
+					<a href="/auth" class="btn btn-sm btn-primary">Sign in</a>
 					<ThemeToggle />
 				</div>
 			{/if}
@@ -121,16 +143,17 @@
 		min-height: 100vh;
 		display: flex;
 		flex-direction: column;
+		background: var(--bg);
 	}
 
-	header {
+	.app-header {
 		display: flex;
 		align-items: center;
 		gap: 20px;
-		padding: 12px 24px;
+		padding: 0 28px;
+		height: var(--nav-h);
 		border-bottom: 1px solid var(--border);
-		background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
-		backdrop-filter: blur(12px);
+		background: var(--bg-elevated);
 		position: sticky;
 		top: 0;
 		z-index: 50;
@@ -142,16 +165,17 @@
 
 	nav {
 		display: flex;
-		gap: 4px;
+		gap: 2px;
 		flex: 1;
 	}
 
 	nav a {
-		padding: 7px 14px;
+		padding: 8px 14px;
 		border-radius: var(--radius-sm);
 		color: var(--text-dim);
-		font-weight: 550;
-		font-size: 14.5px;
+		font-weight: 600;
+		font-size: 14px;
+		letter-spacing: -0.01em;
 	}
 
 	nav a:hover {
@@ -161,8 +185,8 @@
 	}
 
 	nav a.active {
-		color: var(--up);
-		background: var(--up-soft);
+		color: var(--accent);
+		background: var(--accent-soft);
 	}
 
 	.user-area {
@@ -171,58 +195,70 @@
 		gap: 10px;
 	}
 
-	.hud {
-		display: flex;
+	.meter {
+		display: inline-flex;
 		align-items: center;
 		gap: 8px;
+		padding: 5px 10px 5px 8px;
+		border-radius: 999px;
+		border: 1px solid var(--border);
+		background: var(--bg);
+		color: var(--text);
 		text-decoration: none;
-		color: inherit;
-	}
-
-	.hud:hover {
-		text-decoration: none;
-	}
-
-	.hud .flame {
-		color: var(--warn);
-		font-size: 10px;
-		animation: streak-pulse 2s ease-in-out infinite;
-	}
-
-	.hud .streak.active .flame {
-		animation: streak-pulse 1.2s ease-in-out infinite;
-	}
-
-	.hud .lvl {
+		font-size: 12.5px;
+		font-weight: 650;
 		font-variant-numeric: tabular-nums;
 	}
 
+	.meter:hover {
+		border-color: var(--border-strong);
+		text-decoration: none;
+	}
+
+	.meter-streak {
+		color: var(--text-faint);
+		min-width: 1.6em;
+	}
+
+	.meter-streak.hot {
+		color: var(--warn);
+	}
+
+	.meter-xp {
+		color: var(--gold);
+	}
+
+	.meter-lvl {
+		color: var(--text-dim);
+	}
+
 	.level-bar {
-		width: 48px;
+		width: 42px;
 		flex-shrink: 0;
 	}
 
 	.name {
 		font-size: 13.5px;
+		font-weight: 600;
+		max-width: 140px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	main {
 		flex: 1;
 	}
 
-	@media (max-width: 900px) {
-		.hud .hud-chip.xp .hud-label,
-		.hud .hud-chip.streak .hud-label {
-			display: none;
-		}
-
+	@media (max-width: 980px) {
+		.meter-xp,
 		.name {
 			display: none;
 		}
 
 		nav a {
 			padding: 7px 10px;
-			font-size: 13.5px;
+			font-size: 13px;
 		}
 	}
 </style>

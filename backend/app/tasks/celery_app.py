@@ -7,7 +7,7 @@ celery_app = Celery(
     "upvex",
     broker=settings.redis_url,
     backend=settings.redis_url,
-    include=["app.tasks.generate", "app.tasks.streaks"],
+    include=["app.tasks.generate", "app.tasks.streaks", "app.tasks.course_build"],
 )
 
 celery_app.conf.update(

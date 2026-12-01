@@ -94,10 +94,16 @@ async def weekly_xp(db: AsyncSession, user_id: str, *, days: int = 7) -> int:
     return int(result.scalar_one())
 
 
-async def leaderboard(db: AsyncSession, *, days: int = 7, limit: int = 20) -> list[dict]:
-    """Weekly XP ranking (cohort = all users in v1)."""
+async def leaderboard(
+    db: AsyncSession,
+    *,
+    days: int = 7,
+    limit: int = 20,
+    user_ids: list[str] | None = None,
+) -> list[dict]:
+    """Weekly XP ranking. Optionally scoped to an org membership set."""
     since = datetime.now(timezone.utc) - timedelta(days=days)
-    rows = await db.execute(
+    query = (
         select(
             User.id,
             User.display_name,
@@ -105,26 +111,44 @@ async def leaderboard(db: AsyncSession, *, days: int = 7, limit: int = 20) -> li
         )
         .join(XPLedger, XPLedger.user_id == User.id)
         .where(XPLedger.created_at >= since)
-        .group_by(User.id, User.display_name)
+    )
+    if user_ids is not None:
+        if not user_ids:
+            return []
+        query = query.where(User.id.in_(user_ids))
+    query = (
+        query.group_by(User.id, User.display_name)
         .order_by(func.sum(XPLedger.amount).desc())
         .limit(limit)
     )
+    rows = await db.execute(query)
     return [
         {"rank": i + 1, "user_id": uid, "display_name": name or "Learner", "xp": int(xp)}
         for i, (uid, name, xp) in enumerate(rows.all())
     ]
 
 
-async def user_weekly_rank(db: AsyncSession, user_id: str, *, days: int = 7) -> tuple[int | None, int]:
+async def user_weekly_rank(
+    db: AsyncSession,
+    user_id: str,
+    *,
+    days: int = 7,
+    user_ids: list[str] | None = None,
+) -> tuple[int | None, int]:
     """Return (rank, weekly_xp). Rank is None only if the user has 0 weekly XP."""
     my_xp = await weekly_xp(db, user_id, days=days)
     if my_xp <= 0:
         return None, 0
+    if user_ids is not None and user_id not in user_ids:
+        return None, my_xp
     since = datetime.now(timezone.utc) - timedelta(days=days)
     # Count distinct users with strictly more weekly XP
+    filters = [XPLedger.created_at >= since]
+    if user_ids is not None:
+        filters.append(XPLedger.user_id.in_(user_ids))
     subq = (
         select(XPLedger.user_id, func.sum(XPLedger.amount).label("xp"))
-        .where(XPLedger.created_at >= since)
+        .where(*filters)
         .group_by(XPLedger.user_id)
         .having(func.sum(XPLedger.amount) > my_xp)
         .subquery()

@@ -234,7 +234,7 @@
 	<title>{graph?.topic_name ? `${graph.topic_name} graph` : 'Graph editor'} — Upvex</title>
 </svelte:head>
 
-<a href="/admin/topics" class="back">Back to topics</a>
+<a href="/admin/catalog" class="back">Back to catalog</a>
 
 {#if loading}
 	<p class="faint">Loading graph...</p>
