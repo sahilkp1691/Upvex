@@ -4,6 +4,7 @@
 	import { get } from '$lib/api.js';
 	import { formatAuthError } from '$lib/authErrors.js';
 	import { currentUser, userLoaded } from '$lib/stores.js';
+	import { postLoginPath } from '$lib/workspace.js';
 	import Logo from '$lib/Logo.svelte';
 	import ThemeToggle from '$lib/ThemeToggle.svelte';
 
@@ -18,14 +19,14 @@
 
 	$effect(() => {
 		if ($userLoaded && $currentUser) {
-			goto($currentUser.onboarded ? '/topics' : '/onboarding');
+			goto(postLoginPath($currentUser));
 		}
 	});
 
 	async function afterAuth() {
 		const me = await get('/me');
 		currentUser.set(me);
-		goto(me.onboarded ? '/topics' : '/onboarding');
+		goto(postLoginPath(me));
 	}
 
 	function authOptions() {
